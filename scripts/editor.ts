@@ -5,7 +5,7 @@ const editorElement = document.getElementById("editor") as HTMLElement;
 const statsElement = document.getElementById("stats") as HTMLElement;
 
 const linesPerPage = 3;
-const typingTime = 45000;
+const defaultTypingTime = 45000;
 const cursorClassName = "cursor";
 const nextClassName = "next";
 const wrongClassName = "wrong";
@@ -39,12 +39,17 @@ const printCode = (lines: string[]) => {
 	return firstElement;
 }
 
-const printStats = (result: EditorResult) => {
-	const secondsLeft = ((typingTime - result.totalTime) / 1000).toFixed(0);
+const printStats = (result: EditorResult, timerEnabled: boolean, typingTime: number | null) => {
+	const secondsLeft = typingTime !== null
+		? Math.max(0, typingTime - result.totalTime)
+		: 0;
+	const timerLine = timerEnabled
+		? `Time left: ${(secondsLeft / 1000).toFixed(0)} seconds`
+		: `Timer off (elapsed: ${(result.totalTime / 1000).toFixed(0)} seconds)`;
 	statsElement.innerHTML = [
 		"",
 		separatorLine,
-		`Time left: ${secondsLeft} seconds`,
+		timerLine,
 		`Characters typed: ${result.totalCharacters}`,
 		`Errors: ${result.totalCharacters - result.correctCharacters}`,
 	].join("<br/>")
@@ -54,12 +59,20 @@ const normalizeCode = (code: string) => {
 	return code.trim().replace(/\t/g, "  ");
 }
 
-export const startEditor = (code: string) => {
+type EditorOptions = {
+	timerEnabled?: boolean;
+	typingTime?: number;
+};
+
+export const startEditor = (code: string, options?: EditorOptions) => {
 	code = normalizeCode(code);
 	return new Promise<EditorResult>(async resolve => {
 		const allLines = code.split(/[ \t]*\r?\n/)
 			.filter(l => l.trim().length > 0)
 			.map(l => l + " ");
+
+		const timerEnabled = options?.timerEnabled ?? true;
+		const typingTime = timerEnabled ? (options?.typingTime ?? defaultTypingTime) : null;
 
 		let firstLineIndex = 0;
 		let charIndex = 0;
@@ -131,7 +144,7 @@ export const startEditor = (code: string) => {
 				correctCharacters,
 				totalCharacters,
 				totalTime,
-				reachedTheEnd: totalTime <= typingTime
+				reachedTheEnd: !timerEnabled || (typingTime !== null && totalTime <= typingTime)
 			}
 		}
 
@@ -144,8 +157,10 @@ export const startEditor = (code: string) => {
 
 		const beginTyping = () => {
 			startTime = new Date().valueOf();
-			timeoutHandle = setTimeout(endTyping, typingTime);
-			statsIntervalHandle = setInterval(() => printStats(getResult()), 1000);
+			if (timerEnabled && typingTime !== null) {
+				timeoutHandle = setTimeout(endTyping, typingTime);
+			}
+			statsIntervalHandle = setInterval(() => printStats(getResult(), timerEnabled, typingTime), 1000);
 		}
 
 		const processKey = (key: string) => {
@@ -174,7 +189,7 @@ export const startEditor = (code: string) => {
 			} else {
 				return;
 			}
-			printStats(getResult());
+			printStats(getResult(), timerEnabled, typingTime);
 		}
 
 		const listener = (event: KeyboardEvent) => {
