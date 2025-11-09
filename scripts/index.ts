@@ -56,6 +56,27 @@ const writeResult = async (result: EditorResult) => {
 	await writeLines(lines);
 };
 
+const askForTimerMode = async () => {
+	await writeLines([
+		"Timed mode gives you 45 seconds.",
+		"Practice mode turns the timer off so you can take your time.",
+		"Would you like to keep the timer on? (y for yes, n for no)",
+		" ",
+	]);
+
+	while (true) {
+		const answer = (await readLine()).toLowerCase();
+		if (answer === "y") return true;
+		if (answer === "n") return false;
+
+		await writeLines([
+			" ",
+			"Please type y to keep the timer or n to turn it off.",
+			" ",
+		]);
+	}
+};
+
 const runGame = async () => {
 	let round = 1;
 	let wantsToPlayAgain = true;
@@ -70,9 +91,10 @@ const runGame = async () => {
 		const repo = await chooseOption(repoOptions);
 		const file = repo.files[Math.floor(Math.random() * repo.files.length)];
 		await writeFileHeader(repo, file);
+		const timerEnabled = await askForTimerMode();
 		removeTerminalCursor();
 
-		const result = await startEditor(file.code);
+		const result = await startEditor(file.code, { timerEnabled });
 
 		clearEditor();
 		clearTerminal();
